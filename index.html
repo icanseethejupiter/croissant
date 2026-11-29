@@ -302,18 +302,16 @@
     logEl.innerHTML = ''; btns.classList.remove('on'); userSpin = 0; autoSpeed = 0.55;
     try {
       await wait(1100, g);
-      await line('Hey Sana.', '', 30, g);
+      await line('Salut Sana.', '', 30, g);
       await wait(700, g);
-      await line("I could've sent you a meme. Instead I wrote a 3D renderer.", '', 34, g);
-      await wait(350, g);
-      await line('In ASCII. By hand.', '', 30, g);
+      await line("I could've sent you a banana. Instead I wrote a 3D renderer.", '', 34, g);
       await wait(900, g);
-      await line('→ spin it with your finger', 'hint', 40, g);
+      await line("→ spin it, s'il te plaît", 'hint', 40, g);
 
       const t0 = performance.now(); let nudged = false;
       await until(() => {
         if (!nudged && performance.now() - t0 > 14000) {
-          nudged = true; line("(go on, it doesn't bite)", 'hint', 40, g).catch(() => {});
+          nudged = true; line("(allez, it doesn't bite)", 'hint', 40, g).catch(() => {});
         }
         return userSpin > 9 || performance.now() - t0 > 32000;
       }, g);
@@ -322,7 +320,7 @@
       await line('Voilà.', '', 26, g);
       await wait(800, g);
       vy += 0.28;                                  // a little dizzy spin
-      await line('You make my head spin too, you know.', '', 30, g);
+      await line('You make my head spin too, tu sais.', '', 30, g);
       await wait(2000, g);
       await line('// TODO: a real croissant, avec toi ?', 'comment', 26, g);
       await wait(900, g);
