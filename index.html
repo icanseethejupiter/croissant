@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="fr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -82,27 +82,26 @@
   </div>
   <div id="log"></div>
   <div id="btns">
-    <button id="bMath">&lt;/&gt; voir les maths</button>
-    <button id="bReplay">↺ rejouer</button>
+    <button id="bMath">&lt;/&gt; see the math</button>
   </div>
 </div>
 
 <div id="src"><div>
-<pre><span class="c">// croissant.c  (version js, pardon)</span>
-<span class="k">for</span> (t = -1; t &lt;= 1; t += dt)      <span class="c">// le long du croissant</span>
- <span class="k">for</span> (v = 0; v &lt; 2π; v += dv) {   <span class="c">// autour du tube</span>
+<pre><span class="c">// croissant.c  (js version, pardon)</span>
+<span class="k">for</span> (t = -1; t &lt;= 1; t += dt)      <span class="c">// along the croissant</span>
+ <span class="k">for</span> (v = 0; v &lt; 2π; v += dv) {   <span class="c">// around the tube</span>
    u = π/2 + 1.55·t
    r = 0.46 · taper(t)
        · (0.8 + 0.2·|cos(2.5π·(t + 0.07·sin v))|)
    P = (cos u, sin u, 0)
        + r·(cos v·n̂(u) + 0.72·sin v·ẑ)
-   N = ∂P/∂t × ∂P/∂v              <span class="c">// la normale</span>
-   lum = N · lumière
-   (x, y) = projette(Rot(θ, φ) · P)
-   <span class="k">if</span> (plus proche) écran[x][y] =
+   N = ∂P/∂t × ∂P/∂v              <span class="c">// the normal</span>
+   lum = N · light
+   (x, y) = project(Rot(θ, φ) · P)
+   <span class="k">if</span> (closer) screen[x][y] =
        ".,-~:;=!*#$@"[lum · 11]
  }</pre>
-<small><span id="npts"></span> points · 1 z-buffer · 0 GPU · tape pour fermer</small>
+<small><span id="npts"></span> points · 1 z-buffer · 0 GPU · tap to close</small>
 </div></div>
 
 <script>
@@ -279,8 +278,8 @@
   async function bootSeq() {
     const lines = [
       ['$ ./bonjour --to sana', ''],
-      ['boulangerie.init()', 'ok'],
-      ['beurre ........ 100%', 'ok'],
+      ['bakery.init()', 'ok'],
+      ['butter ........ 100%', 'ok'],
       ['compiling croissant.c', 'ok'],
       [`${N.toLocaleString('fr-FR')} points · 1 z-buffer · 0 GPU`, 'ok'],
       ['> rendering', ''],
@@ -303,18 +302,18 @@
     logEl.innerHTML = ''; btns.classList.remove('on'); userSpin = 0; autoSpeed = 0.55;
     try {
       await wait(1100, g);
-      await line('Salut Sana.', '', 30, g);
+      await line('Hey Sana.', '', 30, g);
       await wait(700, g);
       await line("I could've sent you a meme. Instead I wrote a 3D renderer.", '', 34, g);
       await wait(350, g);
-      await line('En ASCII. Fait main.', '', 30, g);
+      await line('In ASCII. By hand.', '', 30, g);
       await wait(900, g);
-      await line('→ fais-le tourner avec ton doigt', 'hint', 40, g);
+      await line('→ spin it with your finger', 'hint', 40, g);
 
       const t0 = performance.now(); let nudged = false;
       await until(() => {
         if (!nudged && performance.now() - t0 > 14000) {
-          nudged = true; line('(vas-y, il ne mord pas)', 'hint', 40, g).catch(() => {});
+          nudged = true; line("(go on, it doesn't bite)", 'hint', 40, g).catch(() => {});
         }
         return userSpin > 9 || performance.now() - t0 > 32000;
       }, g);
@@ -323,19 +322,16 @@
       await line('Voilà.', '', 26, g);
       await wait(800, g);
       vy += 0.28;                                  // a little dizzy spin
-      await line('Tu me fais tourner la tête aussi, tu sais.', '', 30, g);
+      await line('You make my head spin too, you know.', '', 30, g);
       await wait(2000, g);
-      await line('// TODO: un vrai croissant, avec toi ?', 'comment', 26, g);
+      await line('// TODO: a real croissant, avec toi ?', 'comment', 26, g);
       await wait(900, g);
-      await line("(c'est juste un commentaire dans le code. no pressure 😌)", 'quiet', 40, g);
+      await line("(it's just a comment in the code. no pressure 😌)", 'quiet', 40, g);
       await wait(600, g);
       btns.classList.add('on');
     } catch (e) { if (e !== 'stop') throw e; }
   }
 
-  $('#bReplay').addEventListener('click', () => {
-    ax = -0.95; ay = 0.3; vx = vy = 0; story();
-  });
   $('#bMath').addEventListener('click', () => src.classList.add('on'));
   src.addEventListener('click', () => src.classList.remove('on'));
 
