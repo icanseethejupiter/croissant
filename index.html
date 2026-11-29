@@ -1,0 +1,356 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b0805">
+<title>croissant.c — pour Sana</title>
+<meta property="og:title" content="pour Sana 🥐">
+<meta property="og:description" content="> compiling croissant.c ... ok">
+<style>
+  :root { --amber:#ffc56b; --dim:#9c7035; --faint:#5e4524; --comment:#8fae7a; --bg:#0b0805; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  html, body { height:100%; background:var(--bg); color:var(--amber); overflow:hidden; overscroll-behavior:none; }
+  body {
+    font-family: ui-monospace, "SF Mono", Menlo, Consolas, "Roboto Mono", "DejaVu Sans Mono", monospace;
+    -webkit-font-smoothing:antialiased; -webkit-user-select:none; user-select:none;
+    -webkit-tap-highlight-color:transparent; touch-action:manipulation;
+  }
+  /* CRT: scanlines + vignette */
+  body::after {
+    content:""; position:fixed; inset:0; pointer-events:none; z-index:10;
+    background:
+      radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.55) 100%),
+      repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0 1px, transparent 1px 3px);
+  }
+  #app {
+    position:fixed; inset:0; display:flex; flex-direction:column;
+    padding: max(12px, env(safe-area-inset-top)) 16px max(14px, env(safe-area-inset-bottom));
+  }
+  #hud { display:flex; justify-content:space-between; gap:12px; font-size:10.5px; color:var(--faint); letter-spacing:.02em; white-space:nowrap; }
+  #hud span:last-child { overflow:hidden; text-overflow:ellipsis; }
+  #stage { flex:1; position:relative; min-height:0; touch-action:none; cursor:grab; }
+  #stage:active { cursor:grabbing; }
+  #art {
+    position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    line-height:1; white-space:pre; text-shadow:0 0 6px rgba(255,170,60,.55);
+    opacity:0; transition:opacity 1.4s ease;
+  }
+  #art.on { opacity:1; }
+  #boot {
+    position:absolute; left:0; right:0; top:50%; transform:translateY(-50%);
+    font-size:13px; line-height:1.7; white-space:pre-wrap; transition:opacity .5s;
+  }
+  #boot .ok { color:var(--comment); }
+  #log {
+    height:min(15.5em, 40%); overflow:hidden; display:flex; flex-direction:column; justify-content:flex-end;
+    font-size:14px; line-height:1.55; white-space:pre-wrap; word-break:break-word;
+    -webkit-mask-image:linear-gradient(to bottom, transparent 0, #000 2.2em);
+            mask-image:linear-gradient(to bottom, transparent 0, #000 2.2em);
+  }
+  .l { margin-top:.35em; transition:color 1s; }
+  .l.old { color:var(--dim); }
+  .l.hint { color:var(--dim); font-style:italic; }
+  .l.comment { color:var(--comment); }
+  .l.quiet { color:var(--dim); font-size:12.5px; }
+  .typing::after { content:"▋"; margin-left:1px; animation:blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity:0; } }
+  #btns { display:flex; gap:10px; margin-top:12px; opacity:0; pointer-events:none; transition:opacity 1s; }
+  #btns.on { opacity:1; pointer-events:auto; }
+  button {
+    font:inherit; font-size:13px; color:var(--amber); background:transparent;
+    border:1px solid var(--faint); padding:8px 12px; border-radius:2px; cursor:pointer;
+  }
+  button:active { background:rgba(255,197,107,.12); }
+  #src {
+    position:fixed; inset:0; z-index:20; background:rgba(11,8,5,.94); display:flex; align-items:center; justify-content:center;
+    padding:24px 14px; opacity:0; pointer-events:none; transition:opacity .35s;
+  }
+  #src.on { opacity:1; pointer-events:auto; }
+  #src pre { font:inherit; font-size:11px; line-height:1.6; color:var(--amber); white-space:pre; overflow-x:auto; max-width:100%; }
+  #src .c { color:var(--comment); }
+  #src .k { color:#e8935a; }
+  #src small { display:block; margin-top:18px; color:var(--faint); font-size:11px; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="hud"><span>croissant.c — pour Sana</span><span id="stats"></span></div>
+  <div id="stage">
+    <pre id="boot"></pre>
+    <pre id="art"></pre>
+  </div>
+  <div id="log"></div>
+  <div id="btns">
+    <button id="bMath">&lt;/&gt; voir les maths</button>
+    <button id="bReplay">↺ rejouer</button>
+  </div>
+</div>
+
+<div id="src"><div>
+<pre><span class="c">// croissant.c  (version js, pardon)</span>
+<span class="k">for</span> (t = -1; t &lt;= 1; t += dt)      <span class="c">// le long du croissant</span>
+ <span class="k">for</span> (v = 0; v &lt; 2π; v += dv) {   <span class="c">// autour du tube</span>
+   u = π/2 + 1.55·t
+   r = 0.46 · taper(t)
+       · (0.8 + 0.2·|cos(2.5π·(t + 0.07·sin v))|)
+   P = (cos u, sin u, 0)
+       + r·(cos v·n̂(u) + 0.72·sin v·ẑ)
+   N = ∂P/∂t × ∂P/∂v              <span class="c">// la normale</span>
+   lum = N · lumière
+   (x, y) = projette(Rot(θ, φ) · P)
+   <span class="k">if</span> (plus proche) écran[x][y] =
+       ".,-~:;=!*#$@"[lum · 11]
+ }</pre>
+<small><span id="npts"></span> points · 1 z-buffer · 0 GPU · tape pour fermer</small>
+</div></div>
+
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const stage = $('#stage'), art = $('#art'), boot = $('#boot'), logEl = $('#log');
+  const stats = $('#stats'), btns = $('#btns'), src = $('#src');
+
+  /* ---------------- geometry: a parametric croissant ---------------- */
+  const R = 1.0, A = 1.55, R0 = 0.46, FLAT = 0.72;
+  const Y0 = R * (1 + Math.cos(A)) / 2;          // recentre the crescent
+  const NU = 280, NV = 180, N = NU * NV;
+  const EXT = 1.2;                               // rough bounding radius
+
+  function surf(t, v, o) {
+    const u = Math.PI / 2 + t * A;
+    const tt = t + 0.07 * Math.sin(v);            // slanted creases, like rolled dough
+    const taper = 0.16 + 0.84 * Math.pow(Math.max(0, 1 - t * t), 0.75);
+    const ridge = 0.8 + 0.2 * Math.abs(Math.cos(tt * 2.5 * Math.PI));
+    const r = R0 * taper * ridge;
+    const cu = Math.cos(u), su = Math.sin(u), cv = Math.cos(v);
+    o[0] = R * cu + r * cv * cu;
+    o[1] = R * su - Y0 + r * cv * su;
+    o[2] = r * Math.sin(v) * FLAT;
+  }
+
+  const P = new Float32Array(N * 3), NRM = new Float32Array(N * 3);
+  (() => {
+    const p = [0,0,0], a = [0,0,0], b = [0,0,0], c = [0,0,0], d = [0,0,0], e = 1e-3;
+    let k = 0;
+    for (let i = 0; i < NU; i++) {
+      const t = -1 + 2 * i / (NU - 1);
+      for (let j = 0; j < NV; j++, k += 3) {
+        const v = 2 * Math.PI * j / NV;
+        surf(t, v, p);
+        surf(Math.min(1, t + e), v, a); surf(Math.max(-1, t - e), v, b);
+        surf(t, v + e, c); surf(t, v - e, d);
+        const tx = a[0]-b[0], ty = a[1]-b[1], tz = a[2]-b[2];
+        const vx = c[0]-d[0], vy = c[1]-d[1], vz = c[2]-d[2];
+        let nx = ty*vz - tz*vy, ny = tz*vx - tx*vz, nz = tx*vy - ty*vx;
+        // orient outward from the tube's spine
+        const u = Math.PI / 2 + t * A;
+        const ox = p[0] - R*Math.cos(u), oy = p[1] - (R*Math.sin(u) - Y0), oz = p[2];
+        if (nx*ox + ny*oy + nz*oz < 0) { nx = -nx; ny = -ny; nz = -nz; }
+        const l = Math.hypot(nx, ny, nz) || 1;
+        // lay it flat on the table: (x, y, z) -> (x, z, -y)
+        P[k] = p[0]; P[k+1] = p[2]; P[k+2] = -p[1];
+        NRM[k] = nx/l; NRM[k+1] = nz/l; NRM[k+2] = -ny/l;
+      }
+    }
+  })();
+
+  /* ---------------- ascii rasteriser ---------------- */
+  const RAMP = '.,-~:;=!*#$@'.split('').map(c => c.charCodeAt(0));
+  const DOT = 46, SP = 32;
+  let L = [-0.7, 0.6, -0.5]; { const l = Math.hypot(...L); L = L.map(x => x / l); }
+  const K2 = 5;
+  let cols = 0, rows = 0, K1 = 0, asp = 0.6, zb, buf, rowArr;
+
+  const ratio = (() => {                          // monospace glyph width / font-size
+    const s = document.createElement('span');
+    s.style.cssText = 'position:absolute;visibility:hidden;font-size:100px;white-space:pre;font-family:inherit';
+    s.textContent = 'MMMMMMMMMM'; art.appendChild(s);
+    const r = s.getBoundingClientRect().width / 1000; s.remove();
+    return r > 0.3 && r < 1 ? r : 0.6;
+  })();
+
+  function layout() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    let fs = Math.max(6, Math.min(13, w / (74 * ratio)));
+    cols = Math.max(20, Math.floor(w / (fs * ratio)));
+    rows = Math.max(10, Math.floor(h / fs));
+    art.style.fontSize = fs + 'px';
+    asp = ratio;
+    K1 = Math.min(0.47 * cols, 0.47 * rows / asp) * K2 / EXT;
+    zb = new Float32Array(cols * rows);
+    buf = new Uint16Array(cols * rows);
+    rowArr = new Array(rows);
+  }
+
+  function render(ax, ay) {
+    const ca = Math.cos(ax), sa = Math.sin(ax), cb = Math.cos(ay), sb = Math.sin(ay);
+    const cx = cols / 2, cy = rows / 2, k1 = K1, a = asp;
+    const Lx = L[0], Ly = L[1], Lz = L[2];
+    zb.fill(0); buf.fill(SP);
+    for (let k = 0; k < N * 3; k += 3) {
+      const x = P[k], y = P[k+1], z = P[k+2];
+      const x1 = x*cb + z*sb, z1 = -x*sb + z*cb;          // turntable
+      const y2 = y*ca - z1*sa, z2 = y*sa + z1*ca;          // camera tilt
+      const ooz = 1 / (z2 + K2);
+      const xp = (cx + k1*ooz*x1) | 0, yp = (cy - k1*ooz*y2*a) | 0;
+      if (xp < 0 || xp >= cols || yp < 0 || yp >= rows) continue;
+      const idx = xp + yp * cols;
+      if (ooz <= zb[idx]) continue;
+      zb[idx] = ooz;
+      const nx = NRM[k], ny = NRM[k+1], nz = NRM[k+2];
+      const nx1 = nx*cb + nz*sb, nz1 = -nx*sb + nz*cb;
+      const ny2 = ny*ca - nz1*sa, nz2 = ny*sa + nz1*ca;
+      const lum = nx1*Lx + ny2*Ly + nz2*Lz;
+      buf[idx] = lum > 0 ? RAMP[Math.min(11, (Math.pow(lum, 1.2) * 12) | 0)] : DOT;
+    }
+    for (let r = 0; r < rows; r++)
+      rowArr[r] = String.fromCharCode.apply(null, buf.subarray(r * cols, (r + 1) * cols));
+    art.textContent = rowArr.join('\n');
+  }
+
+  /* ---------------- motion + touch ---------------- */
+  let ax = -0.95, ay = 0.3, vx = 0, vy = 0, dragging = false, lx = 0, ly = 0;
+  let userSpin = 0, autoSpeed = 0.55, running = false;
+
+  stage.addEventListener('pointerdown', e => {
+    dragging = true; lx = e.clientX; ly = e.clientY; vx = vy = 0;
+    try { stage.setPointerCapture(e.pointerId); } catch (_) {}
+  });
+  stage.addEventListener('pointermove', e => {
+    if (!dragging) return;
+    const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+    vy = dx * 0.011; vx = dy * 0.011;
+    ay += vy; ax += vx;
+    userSpin += Math.hypot(dx, dy) * 0.011;
+  });
+  const up = () => { dragging = false; };
+  stage.addEventListener('pointerup', up);
+  stage.addEventListener('pointercancel', up);
+
+  let last = performance.now(), fpsAcc = 0, fpsN = 0, fps = 60, tAll = 0;
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now; tAll += dt;
+    if (running) {
+      if (!dragging) {
+        const f = Math.pow(0.94, dt * 60);
+        ay += vy * dt * 60 + autoSpeed * dt;
+        ax += vx * dt * 60;
+        vx *= f; vy *= f;
+        const target = -0.95 + 0.12 * Math.sin(tAll * 0.7);
+        ax += (target - ax) * (1 - Math.pow(0.985, dt * 60));
+      }
+      render(ax, ay);
+      fpsAcc += dt; fpsN++;
+      if (fpsAcc > 0.5) { fps = Math.round(fpsN / fpsAcc); fpsAcc = 0; fpsN = 0; }
+      stats.textContent = `${cols}×${rows} · ${(N/1000).toFixed(1)}k pts · ${fps} fps`;
+    }
+    requestAnimationFrame(frame);
+  }
+
+  /* ---------------- typewriter ---------------- */
+  let fast = false, gen = 0;
+  logEl.addEventListener('pointerdown', () => { fast = true; });
+  const sleep = ms => new Promise(r => setTimeout(r, fast ? Math.min(ms, 60) : ms));
+
+  async function line(text, cls = '', cps = 34, g = gen) {
+    if (g !== gen) throw 'stop';
+    [...logEl.children].forEach(c => c.classList.add('old'));
+    const d = document.createElement('div');
+    d.className = 'l typing ' + cls; logEl.appendChild(d);
+    fast = false;
+    for (const ch of text) {
+      if (g !== gen) throw 'stop';
+      d.textContent += ch;
+      if (fast) continue;
+      await new Promise(r => setTimeout(r, /[.,?!…]/.test(ch) ? 260 : 1000 / cps));
+    }
+    d.classList.remove('typing');
+    fast = false;
+    return d;
+  }
+  const until = (fn, g = gen) => new Promise((res, rej) => {
+    (function chk() { if (g !== gen) return rej('stop'); fn() ? res() : setTimeout(chk, 120); })();
+  });
+  const wait = (ms, g = gen) => new Promise((res, rej) =>
+    setTimeout(() => g === gen ? res() : rej('stop'), ms));
+
+  /* ---------------- the script ---------------- */
+  async function bootSeq() {
+    const lines = [
+      ['$ ./bonjour --to sana', ''],
+      ['boulangerie.init()', 'ok'],
+      ['beurre ........ 100%', 'ok'],
+      ['compiling croissant.c', 'ok'],
+      [`${N.toLocaleString('fr-FR')} points · 1 z-buffer · 0 GPU`, 'ok'],
+      ['> rendering', ''],
+    ];
+    for (const [txt, st] of lines) {
+      const row = document.createElement('div');
+      boot.appendChild(row);
+      for (const ch of txt) { row.textContent += ch; await new Promise(r => setTimeout(r, 18)); }
+      if (st) { const s = document.createElement('span'); s.className = 'ok'; s.textContent = '  [' + st + ']'; row.appendChild(s); }
+      await new Promise(r => setTimeout(r, st ? 230 : 380));
+    }
+    for (let i = 0; i < 3; i++) { boot.lastChild.textContent += '.'; await new Promise(r => setTimeout(r, 260)); }
+    boot.style.opacity = 0;
+    await new Promise(r => setTimeout(r, 450));
+    boot.remove();
+  }
+
+  async function story() {
+    const g = ++gen;
+    logEl.innerHTML = ''; btns.classList.remove('on'); userSpin = 0; autoSpeed = 0.55;
+    try {
+      await wait(1100, g);
+      await line('Salut Sana.', '', 30, g);
+      await wait(700, g);
+      await line("I could've sent you a meme. Instead I wrote a 3D renderer.", '', 34, g);
+      await wait(350, g);
+      await line('En ASCII. Fait main.', '', 30, g);
+      await wait(900, g);
+      await line('→ fais-le tourner avec ton doigt', 'hint', 40, g);
+
+      const t0 = performance.now(); let nudged = false;
+      await until(() => {
+        if (!nudged && performance.now() - t0 > 14000) {
+          nudged = true; line('(vas-y, il ne mord pas)', 'hint', 40, g).catch(() => {});
+        }
+        return userSpin > 9 || performance.now() - t0 > 32000;
+      }, g);
+
+      await wait(500, g);
+      await line('Voilà.', '', 26, g);
+      await wait(800, g);
+      vy += 0.28;                                  // a little dizzy spin
+      await line('Tu me fais tourner la tête aussi, tu sais.', '', 30, g);
+      await wait(2000, g);
+      await line('// TODO: un vrai croissant, avec toi ?', 'comment', 26, g);
+      await wait(900, g);
+      await line("(c'est juste un commentaire dans le code. no pressure 😌)", 'quiet', 40, g);
+      await wait(600, g);
+      btns.classList.add('on');
+    } catch (e) { if (e !== 'stop') throw e; }
+  }
+
+  $('#bReplay').addEventListener('click', () => {
+    ax = -0.95; ay = 0.3; vx = vy = 0; story();
+  });
+  $('#bMath').addEventListener('click', () => src.classList.add('on'));
+  src.addEventListener('click', () => src.classList.remove('on'));
+
+  $('#npts').textContent = N.toLocaleString('fr-FR');
+  let rT; new ResizeObserver(() => { clearTimeout(rT); rT = setTimeout(layout, 80); }).observe(stage);
+
+  (async () => {
+    layout();
+    requestAnimationFrame(frame);
+    await bootSeq();
+    running = true; render(ax, ay);
+    art.classList.add('on');
+    story();
+  })();
+})();
+</script>
+</body>
+</html>
