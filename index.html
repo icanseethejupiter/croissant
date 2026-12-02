@@ -169,6 +169,41 @@
   const K2 = 5;
   let cols = 0, rows = 0, K1 = 0, asp = 0.6, zb, buf, rowArr;
 
+  /* ---------------- morph target: the croissant becomes text ---------------- */
+  const EMAIL = [110,100,102,105,116,98,98,115,111,98,109,114,119,110,115,98,117,71,96,106,102,110,107,41,100,104,106]
+    .map(c => String.fromCharCode(c ^ 7)).join('');
+  const TP = new Float32Array(N * 3), TN = new Float32Array(N * 3);
+  let morph = 0, morphE = 0, morphing = false;
+
+  function buildText(str) {
+    const parts = [str.slice(0, 10), str.slice(10, 17), str.slice(17)];
+    const c = document.createElement('canvas'), ctx = c.getContext('2d');
+    const font = '80px ui-monospace, Menlo, Consolas, "Roboto Mono", monospace', lh = 96;
+    ctx.font = font;
+    const adv = ctx.measureText('M').width + 12;      // extra gap so letters don't merge in ascii
+    const w = Math.ceil(Math.max(...parts.map(t => t.length)) * adv) + 8;
+    c.width = w; c.height = lh * parts.length + 8;
+    ctx.font = font; ctx.fillStyle = '#fff'; ctx.textBaseline = 'top'; ctx.textAlign = 'center';
+    parts.forEach((t, i) => {
+      const x0 = (w - t.length * adv) / 2 + adv / 2;
+      [...t].forEach((ch, n) => ctx.fillText(ch, x0 + n * adv, 4 + i * lh));
+    });
+    const d = ctx.getImageData(0, 0, c.width, c.height).data, pts = [];
+    for (let y = 0; y < c.height; y += 2)
+      for (let x = 0; x < w; x += 2)
+        if (d[(y * w + x) * 4 + 3] > 128) pts.push(x, y);
+    const T = pts.length / 2, s = 2.3 / w, cx = w / 2, cy = c.height / 2;
+    for (let i = 0, k = 0; i < N; i++, k += 3) {
+      const j = ((i * 7919) % T) * 2;
+      TP[k]   = (pts[j] - cx + Math.random() * 2) * s;
+      TP[k+1] = -(pts[j+1] - cy + Math.random() * 2) * s * 1.6;   // ascii rows are coarse: stretch
+      TP[k+2] = (Math.random() - 0.5) * 0.08;
+      let nx = L[0] + (Math.random() - 0.5) * 0.7, ny = L[1] + (Math.random() - 0.5) * 0.7, nz = L[2] + (Math.random() - 0.5) * 0.7;
+      const l = Math.hypot(nx, ny, nz);
+      TN[k] = nx / l; TN[k+1] = ny / l; TN[k+2] = nz / l;
+    }
+  }
+
   const ratio = (() => {                          // monospace glyph width / font-size
     const s = document.createElement('span');
     s.style.cssText = 'position:absolute;visibility:hidden;font-size:100px;white-space:pre;font-family:inherit';
@@ -179,7 +214,8 @@
 
   function layout() {
     const w = stage.clientWidth, h = stage.clientHeight;
-    let fs = Math.max(6, Math.min(13, w / (74 * ratio)));
+    const target = morphing ? 116 : 74;              // finer grid once it turns into text
+    let fs = Math.max(morphing ? 4 : 6, Math.min(13, w / (target * ratio)));
     cols = Math.max(20, Math.floor(w / (fs * ratio)));
     rows = Math.max(10, Math.floor(h / fs));
     art.style.fontSize = fs + 'px';
@@ -195,8 +231,14 @@
     const cx = cols / 2, cy = rows / 2, k1 = K1, a = asp;
     const Lx = L[0], Ly = L[1], Lz = L[2];
     zb.fill(0); buf.fill(SP);
+    const m = morphE, im = 1 - m;
     for (let k = 0; k < N * 3; k += 3) {
-      const x = P[k], y = P[k+1], z = P[k+2];
+      let x = P[k], y = P[k+1], z = P[k+2];
+      let nx = NRM[k], ny = NRM[k+1], nz = NRM[k+2];
+      if (m > 0) {
+        x = x*im + TP[k]*m; y = y*im + TP[k+1]*m; z = z*im + TP[k+2]*m;
+        nx = nx*im + TN[k]*m; ny = ny*im + TN[k+1]*m; nz = nz*im + TN[k+2]*m;
+      }
       const x1 = x*cb + z*sb, z1 = -x*sb + z*cb;          // turntable
       const y2 = y*ca - z1*sa, z2 = y*sa + z1*ca;          // camera tilt
       const ooz = 1 / (z2 + K2);
@@ -205,7 +247,6 @@
       const idx = xp + yp * cols;
       if (ooz <= zb[idx]) continue;
       zb[idx] = ooz;
-      const nx = NRM[k], ny = NRM[k+1], nz = NRM[k+2];
       const nx1 = nx*cb + nz*sb, nz1 = -nx*sb + nz*cb;
       const ny2 = ny*ca - nz1*sa, nz2 = ny*sa + nz1*ca;
       const lum = nx1*Lx + ny2*Ly + nz2*Lz;
@@ -220,8 +261,9 @@
   let ax = -0.95, ay = 0.3, vx = 0, vy = 0, dragging = false, lx = 0, ly = 0;
   let userSpin = 0, autoSpeed = 0.55, running = false;
 
+  let moved = 0;
   stage.addEventListener('pointerdown', e => {
-    dragging = true; lx = e.clientX; ly = e.clientY; vx = vy = 0;
+    dragging = true; lx = e.clientX; ly = e.clientY; vx = vy = 0; moved = 0;
     try { stage.setPointerCapture(e.pointerId); } catch (_) {}
   });
   stage.addEventListener('pointermove', e => {
@@ -229,9 +271,13 @@
     const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
     vy = dx * 0.011; vx = dy * 0.011;
     ay += vy; ax += vx;
+    moved += Math.hypot(dx, dy);
     userSpin += Math.hypot(dx, dy) * 0.011;
   });
-  const up = () => { dragging = false; };
+  const up = () => {
+    dragging = false;
+    if (morph >= 1 && moved < 10) location.href = 'mailto:' + EMAIL;
+  };
   stage.addEventListener('pointerup', up);
   stage.addEventListener('pointercancel', up);
 
@@ -244,8 +290,16 @@
         ay += vy * dt * 60 + autoSpeed * dt;
         ax += vx * dt * 60;
         vx *= f; vy *= f;
-        const target = -0.95 + 0.12 * Math.sin(tAll * 0.7);
-        ax += (target - ax) * (1 - Math.pow(0.985, dt * 60));
+        const target = morphing ? 0 : -0.95 + 0.12 * Math.sin(tAll * 0.7);
+        ax += (target - ax) * (1 - Math.pow(morphing ? 0.95 : 0.985, dt * 60));
+        if (morphing) {
+          const front = Math.round(ay / (2 * Math.PI)) * 2 * Math.PI;
+          ay += (front - ay) * (1 - Math.pow(0.95, dt * 60));
+        }
+      }
+      if (morphing && morph < 1) {
+        morph = Math.min(1, morph + dt / 2.6);
+        morphE = morph < 0.5 ? 2 * morph * morph : 1 - Math.pow(-2 * morph + 2, 2) / 2;
       }
       render(ax, ay);
       fpsAcc += dt; fpsN++;
@@ -318,7 +372,7 @@
       await wait(900, g);
       await line("Please, don't, leave.", '', 22, g);
       await wait(1100, g);
-      await line("Here's a croissant for you. Hope it makes your day a lil better 👉👈", '', 34, g);
+      await line("It's a croissant for you. Hope it makes your day a lil better 👉👈", '', 34, g);
       await wait(900, g);
       await line("→ spin it, s'il te plaît", 'hint', 40, g);
 
@@ -346,13 +400,11 @@
       const s0 = userSpin;
       await until(() => userSpin - s0 > 30, g);
       await wait(400, g);
-      const m = [110,100,102,105,116,98,98,115,111,98,109,114,119,110,115,98,117,71,96,106,102,110,107,41,100,104,106]
-        .map(c => String.fromCharCode(c ^ 7)).join('');
-      const pre = '// in case I read you wrong: ';
-      const egg = await line(pre + m, 'comment', 30, g);
-      egg.textContent = pre;
-      const a = document.createElement('a');
-      a.href = 'mailto:' + m; a.textContent = m; egg.appendChild(a);
+      await line('// in case I read you wrong:', 'comment', 30, g);
+      buildText(EMAIL); autoSpeed = 0; morphing = true; layout();
+      await until(() => morph >= 1, g);
+      await wait(1500, g);
+      await line('(tap it ✉)', 'quiet', 40, g);
     } catch (e) { if (e !== 'stop') throw e; }
   }
 
