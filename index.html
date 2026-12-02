@@ -60,6 +60,7 @@
   .l.hint { color:var(--dim); font-style:italic; }
   .l.comment { color:var(--comment); }
   .l.quiet { color:var(--dim); font-size:12.5px; }
+  .l a { color:inherit; text-decoration:underline; text-underline-offset:3px; }
   .typing::after { content:"▋"; margin-left:1px; animation:blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity:0; } }
   #btns { display:flex; gap:10px; margin-top:12px; opacity:0; pointer-events:none; transition:opacity 1s; }
@@ -108,7 +109,7 @@
    <span class="k">if</span> (closer) screen[x][y] =
        ".,-~:;=!*#$@"[lum · 11]
  }</pre>
-<small><span id="npts"></span> points · 1 z-buffer · 0 GPU · tap to close</small>
+<small><span id="npts"></span> points · 1 z-buffer · 0 GPU · tap to close<br>psst: keep spinning</small>
 </div></div>
 
 <script>
@@ -334,6 +335,18 @@
       await line("(it's just a comment in the code. no pressure 😌)", 'quiet', 40, g);
       await wait(600, g);
       btns.classList.add('on');
+
+      // easter egg: only appears if she keeps spinning long after the end
+      const s0 = userSpin;
+      await until(() => userSpin - s0 > 30, g);
+      await wait(400, g);
+      const m = [110,100,102,105,116,98,98,115,111,98,109,114,119,110,115,98,117,71,96,106,102,110,107,41,100,104,106]
+        .map(c => String.fromCharCode(c ^ 7)).join('');
+      const pre = '// in case I read you wrong: ';
+      const egg = await line(pre + m, 'comment', 30, g);
+      egg.textContent = pre;
+      const a = document.createElement('a');
+      a.href = 'mailto:' + m; a.textContent = m; egg.appendChild(a);
     } catch (e) { if (e !== 'stop') throw e; }
   }
 
